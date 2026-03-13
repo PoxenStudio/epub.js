@@ -1,13 +1,14 @@
-var webpack = require("webpack");
-var path = require("path");
-var PROD = (process.env.NODE_ENV === "production")
-var LEGACY = (process.env.LEGACY)
-var MINIMIZE = (process.env.MINIMIZE === "true")
-var hostname = "localhost";
-var port = 8080;
+const webpack = require("webpack");
+const path = require("path");
+const TerserPlugin = require("terser-webpack-plugin");
+const PROD = (process.env.NODE_ENV === "production");
+const LEGACY = process.env.LEGACY;
+const MINIMIZE = (process.env.MINIMIZE === "true");
+const hostname = "localhost";
+const port = 8080;
 
-var filename = "[name]";
-var sourceMapFilename = "[name]";
+let filename = "[name]";
+let sourceMapFilename = "[name]";
 if (LEGACY) {
 	filename += ".legacy";
 }
@@ -20,7 +21,7 @@ if (MINIMIZE) {
 }
 
 module.exports = {
-	mode: process.env.NODE_ENV,
+	mode: process.env.NODE_ENV || "development",
 	entry: {
 		"epub": "./src/epub.js",
 	},
@@ -29,13 +30,25 @@ module.exports = {
 		path: path.resolve("./dist"),
 		filename: filename,
 		sourceMapFilename: sourceMapFilename,
-		library: "ePub",
-		libraryTarget: "umd",
-		libraryExport: "default",
-		publicPath: "/dist/"
+		library: {
+			name: "ePub",
+			type: "umd",
+			export: "default"
+		},
+		publicPath: "/dist/",
+		globalObject: "typeof self !== 'undefined' ? self : this"
 	},
 	optimization: {
-		minimize: MINIMIZE
+		minimize: MINIMIZE,
+		minimizer: MINIMIZE ? [
+			new TerserPlugin({
+				terserOptions: {
+					compress: {
+						drop_console: false
+					}
+				}
+			})
+		] : []
 	},
 	externals: {
 		"jszip/dist/jszip": "JSZip",
@@ -50,7 +63,8 @@ module.exports = {
 	devServer: {
 		host: hostname,
 		port: port,
-		inline: true,
+		hot: true,
+		open: false,
 		headers: {
 			"Access-Control-Allow-Origin": "*",
 			"Access-Control-Allow-Methods": "GET,PUT,POST,DELETE",
@@ -80,4 +94,4 @@ module.exports = {
 	performance: {
 		hints: false
 	}
-}
+};
