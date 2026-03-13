@@ -115,9 +115,20 @@ class Archive {
 		if(type == "html" || type == "htm") {
 			r = parse(response, "text/html");
 		 } else {
-			 r = response;
+			// If no type detected from extension, try content sniffing
+			if(typeof response === "string") {
+				var trimmed = response.trim();
+				if(trimmed.indexOf("<?xml") === 0) {
+					r = parse(response, "application/xhtml+xml");
+				} else if(trimmed.indexOf("<") === 0) {
+					r = parse(response, "application/xhtml+xml");
+				} else {
+					r = response;
+				}
+			} else {
+				r = response;
+			}
 		 }
-
 		return r;
 	}
 

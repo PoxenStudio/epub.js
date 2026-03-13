@@ -101,6 +101,9 @@ function request(url, type, withCredentials, headers) {
 					});
 					return deferred.promise;
 				}
+
+				// Get the actual Content-Type from response header
+				var contentType = this.getResponseHeader("Content-Type") || "";
 				if(responseXML){
 					r = this.responseXML;
 				} else
@@ -128,12 +131,26 @@ function request(url, type, withCredentials, headers) {
 					}
 
 				}else{
-					r = this.response;
+					// If no type detected from extension, try to determine from Content-Type header
+					if(contentType.indexOf("application/xhtml+xml") > -1 ||
+					   contentType.indexOf("application/xml") > -1 ||
+					   contentType.indexOf("text/xml") > -1) {
+						r = parse(this.response, "application/xhtml+xml");
+					} else if(contentType.indexOf("text/html") > -1) {
+						r = parse(this.response, "text/html");
+					} else {
+						// Default: try to parse as XML if content looks like XML
+						if(typeof this.response === "string" &&
+						   (this.response.trim().indexOf("<?xml") === 0 ||
+						    this.response.trim().indexOf("<") === 0)) {
+							r = parse(this.response, "application/xhtml+xml");
+						} else {
+							r = this.response;
+						}
+					}
 				}
-
 				deferred.resolve(r);
 			} else {
-
 				deferred.reject({
 					status: this.status,
 					message : this.response,
