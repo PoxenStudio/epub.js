@@ -65,6 +65,10 @@ module.exports = {
 		port: port,
 		hot: true,
 		open: false,
+		static: {
+			directory: path.join(__dirname, './'),
+			serveIndex: true,
+		},
 		headers: {
 			"Access-Control-Allow-Origin": "*",
 			"Access-Control-Allow-Methods": "GET,PUT,POST,DELETE",
