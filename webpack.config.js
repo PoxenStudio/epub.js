@@ -73,7 +73,15 @@ module.exports = {
 			"Access-Control-Allow-Origin": "*",
 			"Access-Control-Allow-Methods": "GET,PUT,POST,DELETE",
 			"Access-Control-Allow-Headers": "Content-Type"
-		}
+		},
+		proxy: [
+			{
+				context: ['/get'],
+				target: 'http://localhost:8082',
+				changeOrigin: true,
+				secure: false
+			}
+		]
 	},
 	module: {
 		rules: [
