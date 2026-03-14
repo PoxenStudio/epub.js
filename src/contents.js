@@ -23,6 +23,7 @@ const TEXT_NODE = 3;
 	*/
 class Contents {
 	constructor(doc, content, cfiBase, sectionIndex) {
+		console.log("Content created")
 		// Blank Cfi for Parsing
 		this.epubcfi = new EpubCFI();
 
@@ -372,7 +373,10 @@ class Contents {
 	 * @private
 	 */
 	expand() {
+		console.log("expand called with resize!");
 		this.emit(EVENTS.CONTENTS.EXPAND);
+		// 强制触发 resize 事件，确保页面重绘
+		this.resizeCheck();
 	}
 
 	/**
@@ -429,9 +433,17 @@ class Contents {
 	resizeCheck() {
 		let width = this.textWidth();
 		let height = this.textHeight();
+		if (width == 0) {
+			width = 200;
+			return;
+		}
+		if (height == 0) {
+			height = 200;
+			return;
+		}
 
 		if (width != this._size.width || height != this._size.height) {
-
+			console.log("Resize to " + width + "x" + height);
 			this._size = {
 				width: width,
 				height: height
@@ -439,6 +451,8 @@ class Contents {
 
 			this.onResize && this.onResize(this._size);
 			this.emit(EVENTS.CONTENTS.RESIZE, this._size);
+		} else {
+			console.log("Size not changed!");
 		}
 	}
 
@@ -555,16 +569,87 @@ class Contents {
 	 * @private
 	 */
 	imageLoadListeners() {
+		console.log("Try to add load event listener...");
+
+		// Handle regular img elements
 		var images = this.document.querySelectorAll("img");
 		var img;
 		for (var i = 0; i < images.length; i++) {
 			img = images[i];
+			console.log("Processing img:", i, "complete:", img.complete, "naturalWidth:", img.naturalWidth);
 
-			if (typeof img.naturalWidth !== "undefined" &&
-					img.naturalWidth === 0) {
+			if (typeof img.naturalWidth !== "undefined" && img.naturalWidth === 0) {
 				img.onload = this.expand.bind(this);
+				console.log("Added onload listener for img:", i);
+			} else if (img.complete) {
+				// Image already loaded, trigger expand directly
+				console.log("Img", i, "already loaded, calling expand");
+				this.expand();
 			}
 		}
+
+		// Handle SVG image elements
+		var svgImages = this.document.querySelectorAll("svg image");
+		console.log("Found", svgImages.length, "SVG images");
+
+		for (var j = 0; j < svgImages.length; j++) {
+			var svgImg = svgImages[j];
+			console.log("Processing SVG image:", j, "complete:", svgImg.complete);
+
+			// For SVG images, we need to check if they're loaded differently
+			// SVG images might not have complete property, so we'll always add listener
+			// and also trigger expand once to ensure it's called
+			svgImg.addEventListener("load", function() {
+				console.log("SVG image loaded, calling expand");
+				this.expand();
+				// 强制刷新 SVG 元素
+				this.forceSvgRefresh();
+			}.bind(this));
+
+			// Also trigger expand once for SVG images to ensure it's called
+			console.log("Calling expand for SVG image:", j);
+			this.expand();
+			// 强制刷新 SVG 元素
+			this.forceSvgRefresh();
+		}
+
+		console.log("Finish to add load event listener...");
+	}
+
+	/**
+	 * Force SVG elements to refresh by reloading the entire document
+	 * @private
+	 */
+	forceSvgRefresh() {
+		console.log("Forcing document reload...");
+
+		// 强制浏览器重新加载整个文档
+		var body = this.document.body;
+		if (body) {
+			// 保存原始内容
+			var originalContent = body.innerHTML;
+
+			// 清空 body
+			body.innerHTML = "";
+
+			// 使用 requestAnimationFrame 确保浏览器已经渲染了空内容
+			requestAnimationFrame(() => {
+				// 恢复原始内容，这会强制浏览器重新加载所有资源
+				body.innerHTML = originalContent;
+				console.log("Document reloaded");
+
+				// 重新添加事件监听器
+				this.imageLoadListeners();
+
+				// 强制触发 resize 事件
+				setTimeout(() => {
+					this.resizeCheck();
+					console.log("Triggered resize check after reload");
+				}, 100);
+			});
+		}
+
+		console.log("Document reload initiated");
 	}
 
 	/**
